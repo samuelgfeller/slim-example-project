@@ -48,14 +48,6 @@ export function fetchAndLoadClientNotes(queryParams = new URLSearchParams(), not
 }
 
 
-// Get translation for no notes found
-let noNotesFound = __('No notes were found');
-// Fetch translations and replace str var (fetch done automatically at page loading when imported)
-fetchTranslations([noNotesFound]).then(response => {
-    // Fill the var with a JSON of the translated words. Key is the original english words and value the translated one
-    noNotesFound = response[[noNotesFound]] ?? noNotesFound;
-});
-
 /**
  * Add note to page
  *
@@ -68,7 +60,7 @@ export function addNotesToDom(notes, wrapperId = null) {
     // If no results, tell user so
     if (notes.length === 0) {
         // document.getElementById('client-activity-personal-info-container').insertAdjacentHTML('afterend', '<br><p id="no-notes-info">No notes were found.</p>')
-        noteContainer.insertAdjacentHTML('beforeend', `<p id="no-notes-info">${noNotesFound}.</p>`)
+        noteContainer.insertAdjacentHTML('beforeend', `<p id="no-notes-info">${__('No notes were found')}.</p>`)
     }
 
     // Loop over notes and add to DOM
