@@ -11,6 +11,8 @@ tools:
   external_code_coverage: false
 
 build:
+  # Ubuntu 22.04 (OpenSSL 3); the default image has OpenSSL 1.1.0 which can't build PHP >= 8.4
+  image: default-jammy
   services:
     mysql: 8.0.29
   environment:
