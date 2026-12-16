@@ -50,7 +50,9 @@ export function removeSpecialChars(string, upperCase = false) {
 
 /**
  * Translate a string based on the translations added to the template with php gettext.
- * Translations are loaded into window.translations in initiation.js.
+ * Translations are read from the <script type="application/json" id="...-translations"> elements
+ * rendered by the templates (layout-translations, page-translations) via addTranslationsArray()
+ * and stored in window.translations on the first call.
  * This function is to access the translation keys in js.
  * Example: __('Hello World') or __('Hello %s', 'World')
  * @param {string} key
@@ -58,6 +60,9 @@ export function removeSpecialChars(string, upperCase = false) {
  * @returns {string}
  */
 export function __(key, ...args) {
+    if (!window.translations) {
+        loadTranslations();
+    }
     let translation = window.translations && window.translations[key] ? window.translations[key] : key;
 
     if (args.length > 0) {
@@ -68,3 +73,16 @@ export function __(key, ...args) {
     return translation;
 }
 
+/**
+ * Merge all JSON translation elements of the page into window.translations.
+ */
+function loadTranslations() {
+    window.translations = {};
+    document.querySelectorAll('script[type="application/json"][id$="-translations"]').forEach(element => {
+        try {
+            Object.assign(window.translations, JSON.parse(element.textContent));
+        } catch (error) {
+            console.error(`Could not parse translations of #${element.id}`, error);
+        }
+    });
+}

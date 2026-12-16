@@ -35,6 +35,7 @@ $this->addAttribute('jsModules', ['assets/client/read/client-read-main.js']);
             'Are you sure that you want to delete this client?',
             'Are you sure that you want to restore this client?',
             'Yes undelete',
+            'No notes were found',
     ]) ?>
 
 </script>

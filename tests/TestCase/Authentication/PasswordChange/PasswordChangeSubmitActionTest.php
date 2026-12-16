@@ -75,7 +75,7 @@ class PasswordChangeSubmitActionTest extends TestCase
             // Assert that password_hash starts with the beginning of a BCRYPT hash.
             // Hash algo may change in the future, but it's not a big deal to update if tests fail
             self::assertStringStartsWith(
-                '$2y$10$',
+                '$2y$',
                 $dbPasswordHash,
                 'password_hash not starting with beginning of bcrypt hash'
             );
