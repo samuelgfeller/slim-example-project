@@ -175,6 +175,10 @@ class ClientListActionTest extends TestCase
             // Replace client from response array with the same values but removed keys that are not in the expected array
             $responseJson['clients'][$key] = array_intersect_key($clientFromResponse, $expected['clients'][0] ?? []);
         }
+        // The client list query has no ORDER BY, so the row order is not guaranteed (differs between MySQL and MariaDB)
+        $sortById = static fn (array $a, array $b): int => $a['id'] <=> $b['id'];
+        usort($expected['clients'], $sortById);
+        usort($responseJson['clients'], $sortById);
         self::assertSame($expected, $responseJson);
     }
 
