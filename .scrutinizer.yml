@@ -11,12 +11,14 @@ tools:
   external_code_coverage: false
 
 build:
+  services:
+    mysql: 8.0.29
   environment:
     php:
       version: 8.2
       ini:
         xdebug.mode: coverage
-    mysql: 8.0
+    mysql: 5.7
     node: false
     postgresql: false
     mongodb: false
