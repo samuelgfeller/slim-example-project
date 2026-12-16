@@ -17,7 +17,7 @@ jobs:
     strategy:
       matrix:
         operating-system: [ ubuntu-latest ]
-        php-versions: [ '8.2' ]
+        php-versions: [ '8.5' ]
         test-database: [ 'slim_example_project_test' ]
         database-time-zone: [ '+01:00' ]
     name: PHP ${{ matrix.php-versions }} Test

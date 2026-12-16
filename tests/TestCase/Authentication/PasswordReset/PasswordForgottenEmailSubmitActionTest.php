@@ -93,7 +93,7 @@ class PasswordForgottenEmailSubmitActionTest extends TestCase
 
         // Assert that token starts with the beginning of a BCRYPT hash
         self::assertStringStartsWith(
-            '$2y$10$',
+            '$2y$',
             $userVerificationRow['token'],
             'token not starting with beginning of bcrypt hash'
         );

@@ -19,8 +19,7 @@ final class Hydrator
         $result = [];
 
         foreach ($rows as $row) {
-            // Some classes like UserData have a restriction
-            $result[] = new $class($row, true);
+            $result[] = new $class($row);
         }
 
         return $result;

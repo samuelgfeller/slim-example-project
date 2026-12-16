@@ -11,14 +11,16 @@ tools:
   external_code_coverage: false
 
 build:
-  services:
-    mysql: 8.0.29
+  # Ubuntu 22.04 (OpenSSL 3); the default image has OpenSSL 1.1.0 which can't build PHP >= 8.4
+  image: default-jammy
   environment:
     php:
-      version: 8.2
+      version: 8.5.13
       ini:
         xdebug.mode: coverage
-    mysql: 5.7
+    # MySQL is installed in dependencies.before because the 'services' container
+    # becomes unreachable (timeout) during the long PHP compile step
+    mysql: false
     node: false
     postgresql: false
     mongodb: false
@@ -37,7 +39,11 @@ build:
   dependencies:
     before:
       - composer self-update
-      - mysql -uroot -e "CREATE DATABASE IF NOT EXISTS slim_example_project_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+      - sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mysql-server
+      - sudo service mysql start
+      # Allow root login without password over TCP as configured in env.scrutinizer.php
+      - sudo mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY ''; FLUSH PRIVILEGES;"
+      - mysql -h 127.0.0.1 -uroot -e "CREATE DATABASE IF NOT EXISTS slim_example_project_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
   tests:
     before:
       - command: composer test:coverage

@@ -27,6 +27,11 @@ $this->addAttribute('jsModules', [
     'assets/dashboard/dashboard-main.js',
 ]);
 ?>
+<script id="page-translations" type="application/json">
+    <?= addTranslationsArray([
+        'No notes were found',
+    ]) ?>
+</script>
 
 <h1><?= __('Dashboard') ?></h1>
 <div id="dashboard-panel-toggle-buttons-div">
