@@ -90,13 +90,12 @@ class ClientListActionTest extends TestCase
 
     /**
      * Test list of clients with different kinds of filters.
+     * Fixtures (full dataset) are inserted once from static helpers; the provider only varies
+     * filter params, the expected client IDs (= behavior), and the authenticated user role.
      *
      * @param array $filterQueryParamsArr
-     * @param string $expectedClientsWhereString
+     * @param array $expectedClientIds IDs of the clients that should appear in the response
      * @param array $authenticatedUserAttributes
-     * @param array $clientsToInsert
-     * @param array $usersToInsert
-     * @param array $clientStatusesToInsert
      *
      * @throws NotFoundExceptionInterface
      * @throws ContainerExceptionInterface
@@ -106,22 +105,18 @@ class ClientListActionTest extends TestCase
     #[DataProviderExternal(ClientListProvider::class, 'clientListFilterCases')]
     public function testClientListWithFilterAction(
         array $filterQueryParamsArr,
-        string $expectedClientsWhereString,
+        array $expectedClientIds,
         array $authenticatedUserAttributes,
-        array $clientsToInsert,
-        array $usersToInsert,
-        array $clientStatusesToInsert,
     ): void {
-        $users = $this->insertFixture(UserFixture::class, $usersToInsert);
-        $statuses = $this->insertFixture(ClientStatusFixture::class, $clientStatusesToInsert);
-        // Insert authenticated user before client
+        $this->insertFixture(UserFixture::class, self::usersToInsert());
+        $this->insertFixture(ClientStatusFixture::class, self::clientStatusesToInsert());
+        // Insert authenticated user before clients so the FK constraint is satisfied
         $loggedInUserId = $this->insertFixture(
             UserFixture::class,
             $this->addUserRoleId($authenticatedUserAttributes),
         )['id'];
-        // Insert clients
-        $clients = $this->insertFixture(ClientFixture::class, $clientsToInsert);
-        // Add session
+        $this->insertFixture(ClientFixture::class, self::clientsToInsert());
+
         $this->container->get(SessionInterface::class)->set('user_id', $loggedInUserId);
 
         $request = $this->createJsonRequest(
@@ -134,21 +129,16 @@ class ClientListActionTest extends TestCase
         // Assert: 200 OK
         self::assertSame(StatusCodeInterface::STATUS_OK, $response->getStatusCode());
 
-        // Filter fixture records with given row filter params
-        $clientRows = $this->findTableRowsWhere(
-            'client',
-            $expectedClientsWhereString,
-            'client.*',
-            // Join the user table needed because $expectedClientsWhereString may include user.column condition
-            'left join user on user.id = client.user_id'
-        );
+        // Fetch expected client rows by explicit IDs — no SQL string from provider
+        $clientRows = empty($expectedClientIds)
+            ? []
+            : $this->findTableRowsWhere('client', 'client.id IN (' . implode(', ', $expectedClientIds) . ')');
 
         // Create expected array based on fixture records
         $expected['clients'] = [];
         foreach ($clientRows as $clientRow) {
-            // Add clients to expected array
+            // camelCase according to Google recommendation https://stackoverflow.com/a/19287394/9013718
             $expected['clients'][] = [
-                // camelCase according to Google recommendation https://stackoverflow.com/a/19287394/9013718
                 'id' => $clientRow['id'],
                 'firstName' => $clientRow['first_name'],
                 'lastName' => $clientRow['last_name'],
@@ -183,9 +173,75 @@ class ClientListActionTest extends TestCase
         // Remove keys from response json that are not in the clients expected array
         foreach ($responseJson['clients'] as $key => $clientFromResponse) {
             // Replace client from response array with the same values but removed keys that are not in the expected array
-            $responseJson['clients'][$key] = array_intersect_key($clientFromResponse, $expected['clients'][0]);
+            $responseJson['clients'][$key] = array_intersect_key($clientFromResponse, $expected['clients'][0] ?? []);
         }
         self::assertSame($expected, $responseJson);
+    }
+
+    /**
+     * Full client dataset used across all filter test cases.
+     * All relevant clients are inserted at once so each filter test also verifies
+     * that clients outside the filter are NOT returned.
+     *
+     * @return array
+     */
+    private static function clientsToInsert(): array
+    {
+        $deletedAt = (new \DateTime())->format('Y-m-d H:i:s');
+
+        return [
+            // Unassigned
+            ['id' => 1, 'user_id' => null, 'first_name' => 'First', 'last_name' => 'Doe'],
+            ['id' => 2, 'user_id' => null, 'first_name' => 'Second', 'last_name' => 'Smith'],
+            // Assigned to authenticated user (id 42, inserted separately)
+            ['id' => 3, 'user_id' => 42, 'first_name' => 'Third', 'last_name' => 'Williams'],
+            ['id' => 4, 'user_id' => 42, 'client_status_id' => 68, 'first_name' => 'Fourth', 'last_name' => 'Jones'],
+            // Deleted
+            ['id' => 5, 'deleted_at' => $deletedAt, 'first_name' => 'Fifth', 'last_name' => 'Brown'],
+            // Deleted, assigned to user 43, status 68
+            ['id' => 7, 'deleted_at' => $deletedAt, 'user_id' => 43, 'client_status_id' => 68, 'first_name' => 'Seventh', 'last_name' => 'Davis'],
+            // Assigned to another user
+            ['id' => 8, 'user_id' => 43, 'first_name' => 'Eighth', 'last_name' => 'Wilson'],
+            ['id' => 9, 'user_id' => 43, 'first_name' => 'Ninth', 'last_name' => 'Taylor'],
+            // Status 68 / 69, assigned to default user (id 1)
+            ['id' => 10, 'client_status_id' => 68, 'first_name' => 'Tenth', 'last_name' => 'Evans'],
+            ['id' => 12, 'client_status_id' => 69, 'first_name' => 'Twelfth', 'last_name' => 'Ivanov'],
+            // Deleted, status 68, assigned to authenticated user 42
+            ['id' => 11, 'client_status_id' => 68, 'deleted_at' => $deletedAt, 'user_id' => 42, 'first_name' => 'Eleventh', 'last_name' => 'Moore'],
+            // Assigned to a soft-deleted user
+            ['id' => 13, 'user_id' => 44, 'first_name' => 'Assigned to deleted user'],
+        ];
+    }
+
+    /**
+     * Users required to satisfy all FK references in clientsToInsert().
+     * User 42 (authenticated) is inserted separately by the test method.
+     *
+     * @return array
+     */
+    private static function usersToInsert(): array
+    {
+        $deletedAt = (new \DateTime())->format('Y-m-d H:i:s');
+
+        return [
+            ['id' => 1],  // fixture default user_id for clients that don't override it
+            ['id' => 43],
+            ['id' => 44, 'deleted_at' => $deletedAt],
+        ];
+    }
+
+    /**
+     * Client statuses required to satisfy all FK references in clientsToInsert().
+     *
+     * @return array
+     */
+    private static function clientStatusesToInsert(): array
+    {
+        return [
+            ['id' => 1],   // fixture default client_status_id
+            ['id' => 68],
+            ['id' => 69],
+        ];
     }
 
     /**
