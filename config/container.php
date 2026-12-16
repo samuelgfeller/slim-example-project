@@ -126,9 +126,8 @@ return [
     PDO::class => function (ContainerInterface $container) {
         $driver = $container->get(Connection::class)->getDriver();
         $class = new ReflectionClass($driver);
+        // Protected method getPdo() is invokable via reflection without setAccessible() since PHP 8.1
         $method = $class->getMethod('getPdo');
-        // Make function getPdo() public
-        $method->setAccessible(true);
 
         return $method->invoke($driver);
     },
